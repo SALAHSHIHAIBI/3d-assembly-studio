@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · How it works</title>
+<style>
+:root { --ink:#1d2025; --muted:#5d6470; --accent:#ff6b00; --dark:#1d2025; --card:#f1f2f5; --line:#e2e5ea;
+        --font:"Segoe UI", Arial, Helvetica, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; background:#0f1114; color:var(--ink); font-family:var(--font); overflow:hidden; }
+#stage { position:absolute; left:50%; top:50%; width:1600px; height:900px; transform-origin:center; background:#fff;
+         overflow:hidden; box-shadow:0 0 0 1px #000; }
+.slide { position:absolute; inset:0; opacity:0; transform:scale(1.015); transition:opacity .6s ease, transform .8s ease;
+         pointer-events:none; }
+.slide.on { opacity:1; transform:none; pointer-events:auto; }
+.slide.dark { background:var(--dark); color:#fff; }
+.on .a { animation: rise .75s cubic-bezier(.2,.75,.2,1) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes rise { from { opacity:0; transform:translateY(26px); } }
+.on .pop { animation: pop .5s cubic-bezier(.2,.9,.3,1.3) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes pop { from { opacity:0; transform:scale(.85); } }
+
+h1, h2, h3, p { margin:0; }
+.head { position:absolute; left:64px; top:44px; right:64px; display:flex; align-items:center; gap:22px; }
+.head h2 { font-size:46px; font-weight:700; letter-spacing:-.01em; }
+.num { flex:none; width:76px; height:76px; border-radius:50%; background:var(--accent); color:#fff; display:grid;
+       place-items:center; font-size:36px; font-weight:700; }
+.card { position:absolute; background:#fff; border-radius:22px; overflow:hidden; }
+.frame { border:2px solid var(--line); }
+.view { position:absolute; inset:0; }
+.view canvas { position:absolute; inset:0; width:100%; height:100%; display:block; outline:none; }
+
+/* title + done */
+.hero-text { position:absolute; left:80px; top:0; bottom:0; width:640px; display:flex; flex-direction:column; justify-content:center; }
+.kicker { color:var(--accent); font-size:28px; font-weight:700; margin-bottom:14px; }
+.hero-text h1 { font-size:84px; line-height:1.02; font-weight:800; letter-spacing:-.02em; }
+.hero-text .stats { font-size:28px; color:#aeb4be; margin-top:22px; line-height:1.35; }
+.hero-img { right:70px; top:90px; width:760px; height:720px; }
+
+/* scenes */
+.media { left:64px; top:150px; width:960px; height:690px; }
+.side { position:absolute; left:1070px; top:150px; width:466px; bottom:60px; display:flex; flex-direction:column; gap:26px; }
+.say { font-size:30px; line-height:1.38; }
+.say .w { transition: color .15s, background .15s; border-radius:6px; }
+.say .w.now { background:var(--accent); color:#fff; box-shadow:0 0 0 3px var(--accent); }
+.say .w.said { color:var(--ink); }
+.say.pending .w:not(.said):not(.now) { color:#8d939d; }
+.dark .say .w.said { color:#fff; }
+.pts { display:flex; flex-direction:column; gap:12px; margin-top:auto; }
+.pt { display:flex; align-items:center; gap:14px; font-size:22px; font-weight:600; color:#9aa0aa; padding:10px 14px;
+      background:var(--card); border-radius:14px; transition: color .3s, box-shadow .3s, background .3s; }
+.pt i { flex:none; width:30px; height:30px; border-radius:50%; background:#c9cdd4; color:#fff; font-style:normal; font-size:16px;
+        display:grid; place-items:center; transition: background .3s, box-shadow .3s; }
+.pt.lit { color:var(--ink); box-shadow:0 0 0 3px var(--accent); background:#fff; }
+.pt.lit i { background:var(--accent); }
+.pt.sw.lit i { background:var(--c); box-shadow:0 0 14px 3px var(--c); }
+
+/* on the 3D view */
+.status { position:absolute; left:18px; top:16px; z-index:3; display:flex; align-items:center; gap:10px; background:rgba(29,32,37,.84);
+          color:#fff; border-radius:999px; padding:8px 16px 8px 12px; font-size:17px; font-weight:600; pointer-events:none; }
+.status .dot { width:14px; height:14px; border-radius:50%; background:#6b7079; }
+.status .cnt { color:#c3c8d0; font-weight:500; }
+.status .cnt b { color:#fff; }
+.labels { position:absolute; inset:0; pointer-events:none; z-index:2; overflow:hidden; }
+.lbl { position:absolute; width:0; height:0; transition: opacity .3s; }
+.lbl .dot { position:absolute; left:-6px; top:-6px; width:12px; height:12px; border-radius:50%; background:var(--accent);
+            box-shadow:0 0 0 3px #fff, 0 0 0 5px var(--accent); }
+.lbl .stem { position:absolute; left:-1.5px; bottom:6px; width:3px; height:46px; background:var(--accent); }
+.lbl .txt { position:absolute; bottom:52px; left:0; transform:translateX(-50%); white-space:nowrap; background:var(--accent); color:#fff;
+            font-size:19px; font-weight:700; padding:7px 14px; border-radius:10px; animation: pop .35s cubic-bezier(.2,.9,.3,1.3) both; }
+.lbl.tag .dot, .lbl.tag .stem { display:none; }
+.lbl.tag .txt { bottom:8px; font-size:17px; padding:5px 12px; color:#fff; background:var(--c); }
+.hint { position:absolute; right:16px; bottom:12px; z-index:3; color:#8d939d; font-size:14px; pointer-events:none; }
+.loading { position:absolute; inset:0; display:grid; place-items:center; color:#8d939d; font-size:20px; }
+
+/* progress (inside the stage) */
+#prog { position:absolute; left:0; right:0; bottom:0; height:8px; display:flex; gap:3px; z-index:5; }
+#prog i { flex:1; background:rgba(127,127,127,.25); cursor:pointer; position:relative; overflow:hidden; }
+#prog i.done { background:var(--accent); }
+#prog i.cur::after { content:""; position:absolute; inset:0; background:var(--accent); transform-origin:left;
+                     animation: fill var(--dur, 6s) linear both; }
+#prog.paused i.cur::after { animation-play-state:paused; }
+@keyframes fill { from { transform:scaleX(0); } }
+
+/* controls */
+#bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); display:flex; align-items:center; gap:8px;
+       background:rgba(20,22,26,.9); color:#fff; border-radius:16px; padding:8px 10px; z-index:10; transition:opacity .4s;
+       font:15px var(--font); backdrop-filter: blur(6px); max-width:calc(100vw - 24px); flex-wrap:wrap; justify-content:center; }
+#bar.idle { opacity:0; }
+#bar button, #bar select { font:inherit; color:#fff; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14);
+       border-radius:10px; padding:8px 12px; cursor:pointer; }
+#bar button:hover, #bar select:hover { background:rgba(255,255,255,.16); }
+#bar .main { background:var(--accent); border-color:var(--accent); min-width:96px; font-weight:700; }
+#bar select { max-width:230px; }
+#bar select option { color:#000; }
+#pos { min-width:64px; text-align:center; color:#cfd3da; }
+#start { position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:rgba(10,12,15,.72); }
+#start .box { background:#fff; border-radius:24px; padding:40px 44px; width:min(560px, calc(100vw - 32px)); text-align:center;
+              font-family:var(--font); }
+#start h1 { font-size:34px; margin-bottom:8px; }
+#start p { color:var(--muted); font-size:17px; line-height:1.5; margin:10px 0 0; }
+#start button { margin-top:22px; font:700 22px var(--font); color:#fff; background:var(--accent); border:0; border-radius:14px;
+                padding:16px 34px; cursor:pointer; }
+@media (prefers-reduced-motion: reduce) { .on .a, .on .pop { animation:none; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="bar">
+  <button id="prev" title="Previous (←)" aria-label="Previous slide">◀</button>
+  <button id="play" class="main" title="Play / pause (space)">▶ Play</button>
+  <button id="next" title="Next (→)" aria-label="Next slide">▶▶</button>
+  <span id="pos"></span>
+  <button id="narr" title="Narration on/off (M)">🔊 Voice on</button>
+  <select id="voice" title="Voice" aria-label="Voice"></select>
+  <select id="rate" title="Speed" aria-label="Speed">
+    <option value="0.85">0.85×</option><option value="0.95" selected>Normal</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option>
+  </select>
+  <button id="fs" title="Full screen (F)">⛶</button>
+</div>
+<div id="start"><div class="box">
+  <h1 id="st-title"></h1>
+  <p id="st-sub"></p>
+  <button id="go" disabled>Loading the 3D model…</button>
+  <p id="st-voice">Narrated: turn your sound on.</p>
+  <p>Keys: space = play/pause, ← → = back/next, F = full screen. Drag the 3D view to look around.</p>
+</div></div>
+
+<script>/*__DATA__*/</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+const D = window.OP, M = D.machine;
+const $ = (s, r = document) => r.querySelector(s);
+const stage = $("#stage");
+const synth = window.speechSynthesis || null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+function node(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; }
+
+// CAD (mm, Z up) -> three.js (m, Y up), as in the 3D viewer
+const P = (v) => new THREE.Vector3(v[0] / 1000, v[2] / 1000, -v[1] / 1000);
+const Dir = (v) => new THREE.Vector3(v[0], v[2], -v[1]).normalize();
+
+// ================================================================ the machine's state at a time
+const EASE = {
+  linear: (k) => k,
+  out: (k) => 1 - Math.pow(1 - k, 3),
+  fall: (k) => k * k,
+  inout: (k) => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2,
+};
+const actorNames = Object.keys(M.actors || {});
+const actorOf = {};
+for (const [n, a] of Object.entries(M.actors || {})) a.parts.forEach((pid) => { actorOf[pid] = n; });
+
+function machineTime(s, t) {            // machine actions freeze while halted
+  let shift = 0;
+  for (const [h0, d] of s.halts) { if (t >= h0 + d) shift += d; else if (t >= h0) shift += t - h0; }
+  return t - shift;
+}
+function actorOffsetMm(S, name) {       // a move actor's offset (mm, CAD), including its parents
+  const v = [0, 0, 0];
+  for (let n = name; n; n = M.actors[n].parent) {
+    const a = M.actors[n];
+    if (a.move) { const ax = a.move, L = Math.hypot(...ax) || 1; for (let i = 0; i < 3; i++) v[i] += ax[i] / L * S.act[n]; }
+  }
+  return v;
+}
+function actorMatrix(S, name) {         // an actor's full transform (THREE units), parents first; turns can ride on moves or turns
+  const m = new THREE.Matrix4(), path = [];
+  for (let n = name; n; n = M.actors[n].parent) path.unshift(n);
+  for (const n of path) {
+    const a = M.actors[n], own = new THREE.Matrix4();
+    if (a.turn) {
+      const q = new THREE.Quaternion().setFromAxisAngle(Dir(a.turn.axis), THREE.MathUtils.degToRad(S.act[n]));
+      const p = P(a.turn.pivot);
+      own.compose(p.clone().sub(p.clone().applyQuaternion(q)), q, new THREE.Vector3(1, 1, 1));
+    } else if (a.move) {
+      const ax = a.move, L = Math.hypot(...ax) || 1;
+      const v = P(ax.map((c) => c / L * S.act[n])); own.makeTranslation(v.x, v.y, v.z);
+    }
+    m.multiply(own);
+  }
+  return m;
+}
+function stateAt(s, t) {
+  const S = { act: Object.fromEntries(actorNames.map((n) => [n, 0])), pieces: {}, belt: 0, sense: {}, tags: [], labels: [],
+              hl: [], lamp: s.lamp, blink: false, hmi: s.hmi, counts: { ...s.stock }, t };
+  const mt = machineTime(s, t);
+  let beltOn = null;
+  for (const a of s.actions) {
+    const now = a.m ? mt : t;
+    if (a.t > now) continue;
+    const k = a.dur ? clamp01((now - a.t) / a.dur) : 1;
+    const e = (EASE[a.ease] || EASE.inout)(k);
+    const active = a.dur ? now < a.t + a.dur : true;
+    for (const n of actorNames) if (n in a) S.act[n] += (a[n] - S.act[n]) * e;
+    if ("piece" in a) {
+      let p = S.pieces[a.piece];
+      if (a.kind) p = S.pieces[a.piece] = { kind: a.kind, pos: a.pos.slice(), at: null };
+      else if (p && a.pos) for (let i = 0; i < 3; i++) p.pos[i] += (a.pos[i] - p.pos[i]) * e;
+    }
+    if ("grip" in a) {
+      const p = S.pieces[a.grip];
+      if (p) { const o = actorOffsetMm(S, a.to); p.at = a.to; p.local = p.pos.map((v, i) => v - o[i]); }
+    }
+    if ("release" in a) {
+      const p = S.pieces[a.release];
+      if (p) {
+        if (p.at) { const o = actorOffsetMm(S, p.at); p.pos = p.local.map((v, i) => v + o[i]); p.at = null; }
+        const ke = EASE.fall(k);
+        for (let i = 0; i < 3; i++) p.pos[i] += (a.pos[i] - p.pos[i]) * ke;
+      }
+    }
+    if ("belt" in a) {
+      const on = a.belt === true || a.belt === "on";
+      if (on && beltOn === null) beltOn = a.t;
+      if (!on && beltOn !== null) { S.belt += (a.t - beltOn) * M.belt.speed; beltOn = null; }
+    }
+    if ("sense" in a && active) S.sense[a.sense] = (now - a.t) / a.dur;
+    if ("tag" in a && active && S.pieces[a.tag]) S.tags.push({ piece: a.tag, text: a.text, k: (now - a.t) / a.dur });
+    if ("label" in a && active) S.labels.push({ text: a.label, at: a.at });
+    if ("hl" in a && active) S.hl.push(...a.hl);
+    if ("lamp" in a) { S.lamp = a.lamp; S.blink = !!a.blink; }
+    if ("hmi" in a) S.hmi = a.hmi;
+    if ("count" in a) S.counts[a.count] = (S.counts[a.count] || 0) + 1;
+  }
+  if (beltOn !== null) S.belt += (mt - beltOn) * M.belt.speed;
+  S.running = beltOn !== null;
+  for (const p of Object.values(S.pieces)) {
+    if (p.at) { const o = actorOffsetMm(S, p.at); p.pos = p.local.map((v, i) => v + o[i]); }
+  }
+  return S;
+}
+
+// ================================================================ three.js scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 2.1));
+const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(2, 4, 3); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(-3, 2, -2); scene.add(fill);
+const camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.02, 60);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+let userCam = false;
+controls.addEventListener("start", () => { userCam = true; });
+
+// soft floor shadow
+{
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d"), grd = g.createRadialGradient(128, 128, 10, 128, 128, 128);
+  grd.addColorStop(0, "rgba(40,44,52,.32)"); grd.addColorStop(0.55, "rgba(40,44,52,.12)"); grd.addColorStop(1, "rgba(40,44,52,0)");
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.001; scene.add(m);
+}
+
+const objects = {};                     // part id -> meshes
+const ORANGE = new THREE.Color(0xff6b00);
+let ready = false;
+const loaded = new Promise((resolve, reject) => {
+  const bin = Uint8Array.from(atob(D.glb), (c) => c.charCodeAt(0));
+  new GLTFLoader().parse(bin.buffer, "", (gltf) => {
+    const root = gltf.scene;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const id = o.name in D.centers || o.name in actorOf ? o.name : (o.parent?.name || o.name);
+      o.material = o.material.clone();
+      o.material.metalness = 0.1; o.material.roughness = 0.55;
+      o.userData.base = o.material.color.clone();
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 35),
+        new THREE.LineBasicMaterial({ color: 0x24272c, transparent: true, opacity: 0.4 }));
+      o.add(edges);
+      (objects[o.name] ||= []).push(o);
+      if (id !== o.name) (objects[id] ||= []).push(o);
+    });
+    scene.add(root);
+    for (const pid of M.chain?.hide || []) (objects[pid] || []).forEach((o) => { o.visible = false; });
+    buildExtras();
+    ready = true;
+    resolve();
+  }, reject);
+});
+
+// ---------------------------------------------------------------- extras: rod, chain, belt marks, beams, pieces, HMI
+const extras = {};
+function basic(color, opacity = 1, additive = false) {
+  return new THREE.MeshBasicMaterial({ color, transparent: opacity < 1 || additive, opacity, depthWrite: !additive,
+                                       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+}
+function buildExtras() {
+  // piston rods
+  extras.rods = {};
+  for (const [n, a] of Object.entries(M.actors)) {
+    if (!a.rod) continue;
+    const r = a.rod.radius / 1000;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 20), new THREE.MeshStandardMaterial({ color: 0xd8dbe0, metalness: 0.6, roughness: 0.3 }));
+    scene.add(m); extras.rods[n] = m;
+  }
+  // cable chain
+  if (M.chain) {
+    const c = M.chain, R = (c.high - c.low) / 2, total = c.length + Math.PI * R;
+    const n = Math.floor(total / c.link[1]);
+    const geo = new THREE.BoxGeometry(c.link[0] / 1000, c.link[2] / 1000, (c.link[1] - 1.6) / 1000);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.7 }), n);
+    scene.add(mesh); extras.chain = { mesh, n, R, total };
+  }
+  // belt marks
+  if (M.belt) {
+    const b = M.belt, pitch = 70, n = Math.ceil((b.to - b.from) / pitch);
+    const geo = new THREE.BoxGeometry(0.008, 0.0008, b.width / 1000);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6a7079, roughness: 0.8 });
+    extras.belt = { pitch, marks: Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, mat); scene.add(m); return m; }) };
+  }
+  // sensor beams
+  extras.beams = {};
+  for (const [n, s] of Object.entries(M.sensors || {})) {
+    const a = P(s.from), b = P(s.to), len = a.distanceTo(b);
+    const g = new THREE.Group();
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, len, 12), basic(s.color, 0.9, true));
+    beam.position.copy(a).lerp(b, 0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 20, 12), basic(s.color, 0.8, true));
+    spot.position.copy(b);
+    g.add(beam, spot);
+    let ring = null;
+    if (s.ring) {
+      ring = new THREE.Mesh(new THREE.TorusGeometry(s.ring / 1000, 0.002, 8, 48), basic(s.color, 0.9, true));
+      ring.position.copy(b);
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().sub(a).normalize());
+      g.add(ring);
+    }
+    g.visible = false; scene.add(g);
+    extras.beams[n] = { g, beam, spot, ring };
+  }
+  // lamp halos
+  extras.halos = {};
+  for (const [n, l] of Object.entries(M.lamps || {})) {
+    const c = l.parts.map((pid) => D.centers[pid]).find(Boolean);
+    if (!c) continue;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.044, 32), basic(l.color, 0.28));
+    h.position.copy(P(c)); h.visible = false; scene.add(h); extras.halos[n] = h;
+  }
+  // HMI screen
+  if (M.hmi) {
+    const cv = document.createElement("canvas"); cv.width = 640; cv.height = Math.round(640 * M.hmi.size[1] / M.hmi.size[0]);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(M.hmi.size[0] / 1000, M.hmi.size[1] / 1000), new THREE.MeshBasicMaterial({ map: tex }));
+    m.position.copy(P(M.hmi.at)); scene.add(m);
+    extras.hmi = { cv, tex, key: "" };
+  }
+  extras.pieces = {};
+}
+function pieceMesh(id, kind) {
+  let p = extras.pieces[id];
+  if (p && p.kind === kind) return p.mesh;
+  if (p) scene.remove(p.mesh);
+  const [l, w, h] = M.workpiece.size;
+  const geo = new RoundedBoxGeometry(l / 1000, h / 1000, w / 1000, 3, 0.003);
+  geo.translate(0, h / 2000, 0);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: M.workpiece.kinds[kind].color, roughness: 0.45 }));
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 35), new THREE.LineBasicMaterial({ color: 0x1d2025, transparent: true, opacity: 0.35 })));
+  scene.add(mesh);
+  extras.pieces[id] = { kind, mesh };
+  return mesh;
+}
+
+const STATUS = { "RUNNING": "#38e06a", "GUARD OPEN": "#ffb21f", "WAITING": "#ffb21f", "RESET NEEDED": "#ffb21f",
+                 "EMERGENCY STOP": "#ff3b2f", "FAULT": "#ff3b2f", "READY": "#5aa9ff" };
+function drawHmi(S) {
+  const h = extras.hmi; if (!h) return;
+  const key = `${S.hmi}|${JSON.stringify(S.counts)}`;
+  if (key === h.key) return;
+  h.key = key;
+  const g = h.cv.getContext("2d"), W = h.cv.width, H = h.cv.height;
+  g.fillStyle = "#14171c"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#262b33"; g.fillRect(0, 0, W, 64);
+  g.fillStyle = "#cfd3da"; g.font = "600 30px Segoe UI, Arial"; g.fillText(D.title, 22, 43);
+  const col = STATUS[S.hmi] || "#cfd3da";
+  g.fillStyle = col; g.beginPath(); g.arc(40, 118, 16, 0, 7); g.fill();
+  g.font = "700 46px Segoe UI, Arial"; g.fillText(S.hmi, 72, 134);
+  const kinds = Object.entries(M.workpiece.kinds);
+  kinds.forEach(([, k], i) => {
+    const x = 22 + i * (W - 44) / kinds.length, w = (W - 44) / kinds.length - 16;
+    g.fillStyle = "#20252c"; g.fillRect(x, 182, w, H - 204);
+    g.fillStyle = k.color; g.fillRect(x, 182, 10, H - 204);
+    g.fillStyle = "#9aa2ad"; g.font = "600 26px Segoe UI, Arial"; g.fillText(k.tag, x + 28, 222);
+    g.fillStyle = "#fff"; g.font = "700 84px Segoe UI, Arial"; g.fillText(String(S.counts[k.bin] || 0), x + 26, H - 40);
+  });
+  h.tex.needsUpdate = true;
+}
+
+// apply a state to the scene
+let lastHl = [];
+function apply(S, clockSec) {
+  // actors
+  for (const [n, a] of Object.entries(M.actors)) {
+    const pos = new THREE.Vector3(), q = new THREE.Quaternion();
+    actorMatrix(S, n).decompose(pos, q, new THREE.Vector3());
+    for (const pid of a.parts) for (const o of objects[pid] || []) { o.position.copy(pos); o.quaternion.copy(q); }
+    const rod = extras.rods?.[n];
+    if (rod) {
+      const len = Math.max(0, S.act[n]);
+      const base = actorOffsetMm(S, a.parent || n);
+      const top = a.rod.top.map((v, i) => v + (a.parent ? base[i] : 0));
+      rod.visible = len > 0.5;
+      rod.scale.set(1, len / 1000, 1);
+      rod.position.copy(P([top[0], top[1], top[2] - len / 2]));
+    }
+  }
+  // cable chain
+  const ch = extras.chain;
+  if (ch) {
+    const c = M.chain, ym = c.moving + actorOffsetMm(S, c.actor)[1], yb = (ym + c.fixed - c.length) / 2, zc = (c.high + c.low) / 2;
+    const up = ym - yb, arc = Math.PI * ch.R, mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), one = new THREE.Vector3(1, 1, 1);
+    for (let i = 0; i < ch.n; i++) {
+      const s = (i + 0.5) * c.link[1];
+      let y, z, dy, dz;
+      if (s < up) { y = ym - s; z = c.high; dy = -1; dz = 0; }
+      else if (s < up + arc) { const ang = Math.PI / 2 + (s - up) / ch.R; y = yb + ch.R * Math.cos(ang); z = zc + ch.R * Math.sin(ang); dy = -Math.sin(ang); dz = Math.cos(ang); }
+      else { y = yb + (s - up - arc); z = c.low; dy = 1; dz = 0; }
+      q.setFromAxisAngle(X, Math.atan2(-dz, -dy));
+      mtx.compose(P([c.x, y, z]), q, one);
+      ch.mesh.setMatrixAt(i, mtx);
+    }
+    ch.mesh.instanceMatrix.needsUpdate = true;
+  }
+  // belt marks
+  if (extras.belt) {
+    const b = M.belt, span = b.to - b.from;
+    extras.belt.marks.forEach((m, i) => {
+      const x = b.from + ((((i * extras.belt.pitch + S.belt) % span) + span) % span);
+      m.position.copy(P([x, b.y, b.z + 0.5]));
+    });
+  }
+  // sensors
+  for (const [n, e] of Object.entries(extras.beams)) {
+    const k = S.sense[n];
+    e.g.visible = k !== undefined;
+    if (k === undefined) continue;
+    const pulse = 0.55 + 0.45 * Math.sin(clockSec * 18);
+    e.beam.material.opacity = 0.5 + 0.4 * pulse; e.spot.material.opacity = 0.35 + 0.5 * pulse;
+    if (e.ring) { const r = 0.6 + 1.2 * ((k * 2.2) % 1); e.ring.scale.set(r, r, r); e.ring.material.opacity = 1 - ((k * 2.2) % 1); }
+  }
+  // lamps
+  const lampOn = (n) => S.lamp === n && (!S.blink || Math.floor(clockSec * 2.4) % 2 === 0);
+  for (const [n, l] of Object.entries(M.lamps || {})) {
+    const on = lampOn(n);
+    for (const pid of l.parts) for (const o of objects[pid] || []) {
+      o.material.color.copy(o.userData.base).multiplyScalar(on ? 1 : 0.32);
+      o.material.emissive.set(on ? l.color : 0x000000);
+      o.material.emissiveIntensity = on ? 0.9 : 0;
+    }
+    if (extras.halos[n]) extras.halos[n].visible = on;
+  }
+  // highlights
+  const hl = new Set(S.hl);
+  for (const pid of lastHl) if (!hl.has(pid)) for (const o of objects[pid] || []) { o.material.emissive.set(0x000000); o.material.emissiveIntensity = 0; }
+  const glow = 0.45 + 0.3 * Math.sin(clockSec * 5);
+  for (const pid of hl) for (const o of objects[pid] || []) { o.material.emissive.copy(ORANGE); o.material.emissiveIntensity = glow; }
+  lastHl = [...hl];
+  // pieces
+  const live = new Set(Object.keys(S.pieces));
+  for (const [id, p] of Object.entries(extras.pieces)) p.mesh.visible = live.has(id);
+  for (const [id, p] of Object.entries(S.pieces)) {
+    const m = pieceMesh(id, p.kind);
+    m.visible = true; m.position.copy(P(p.pos));
+  }
+  drawHmi(S);
+}
+
+// ---------------------------------------------------------------- camera
+const cam = { from: null, to: null, t0: 0, dur: 1600 };
+function camPose(c) { return { target: P(c.target), az: c.azimuth, el: c.elevation, dist: c.distance / 1000 }; }
+function currentPose() {
+  const off = camera.position.clone().sub(controls.target), dist = off.length();
+  return { target: controls.target.clone(), dist, el: THREE.MathUtils.radToDeg(Math.asin(off.y / dist)),
+           az: THREE.MathUtils.radToDeg(Math.atan2(off.x, off.z)) };
+}
+function placeCamera(p) {
+  const az = THREE.MathUtils.degToRad(p.az), el = THREE.MathUtils.degToRad(p.el);
+  controls.target.copy(p.target);
+  camera.position.copy(p.target).add(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(p.dist));
+  camera.lookAt(p.target);
+}
+function aim(s, instant) {
+  userCam = false;
+  const to = camPose(s.camera);
+  if (instant || !cam.to) { cam.from = null; cam.to = to; placeCamera(to); return; }
+  const from = currentPose();
+  from.az = to.az + ((((from.az - to.az) % 360) + 540) % 360 - 180);
+  cam.from = from; cam.to = to; cam.t0 = performance.now();
+}
+function updateCamera(s, clockSec) {
+  if (userCam || !cam.to) return;
+  const drift = s.orbit ? s.orbit * Math.sin(clockSec * 0.18) : 0;
+  let p = { ...cam.to, az: cam.to.az + drift };
+  if (cam.from) {
+    const k = EASE.inout(clamp01((performance.now() - cam.t0) / cam.dur));
+    const f = cam.from;
+    p = { target: f.target.clone().lerp(cam.to.target, k), az: f.az + (p.az - f.az) * k, el: f.el + (cam.to.el - f.el) * k,
+          dist: f.dist + (cam.to.dist - f.dist) * k };
+    if (k >= 1) cam.from = null;
+  }
+  placeCamera(p);
+}
+
+// ================================================================ slides
+const slides = [];
+const kindOf = (s) => s.kind === "title" || s.kind === "done" ? "hero" : "scene";
+let sceneNo = 0;
+for (const s of D.slides) {
+  let html;
+  if (kindOf(s) === "hero") {
+    html = `<div class="hero-text">
+        <div class="kicker a" style="--d:100">${esc(s.kind === "title" ? D.kicker : "How it works")}</div>
+        <h1 class="a" style="--d:250">${esc(s.title)}</h1>
+        <div class="stats a" style="--d:450">${esc(s.sub)}</div>
+        <p class="say pending a" style="--d:600;margin-top:34px;font-size:26px;color:#aeb4be"></p>
+      </div>
+      <div class="card hero-img pop" style="--d:300"><div class="view"><div class="loading">Loading the 3D model…</div></div>
+        <div class="labels"></div><div class="status"></div></div>`;
+  } else {
+    sceneNo++;
+    const pts = (s.points || []).map((p, i) => `<div class="pt a${p.color ? " sw" : ""}" style="--d:${500 + i * 120};--c:${p.color || "var(--accent)"}">
+        <i>${p.color ? "" : i + 1}</i><span>${esc(p.text)}</span></div>`).join("");
+    html = `<div class="head a"><div class="num">${sceneNo}</div><h2>${esc(s.title)}</h2></div>
+      <div class="card media frame pop" style="--d:120"><div class="view"><div class="loading">Loading the 3D model…</div></div>
+        <div class="labels"></div><div class="status"></div><div class="hint">Drag to look around</div></div>
+      <div class="side"><p class="say a pending" style="--d:300"></p>${pts ? `<div class="pts">${pts}</div>` : ""}</div>`;
+  }
+  const n = node(`<section class="slide ${kindOf(s) === "hero" ? "dark" : ""}">${html}</section>`);
+  stage.append(n);
+  const box = n.querySelector("p.say");
+  const lines = s.lines.map((it) => addWords(box, { ...it }));
+  slides.push({ ...s, node: n, script: lines, view: n.querySelector(".view"), labels: n.querySelector(".labels"),
+                status: n.querySelector(".status"), pts: [...n.querySelectorAll(".pt")], len: s.window[1] - s.window[0] });
+}
+const prog = node(`<div id="prog">${slides.map(() => "<i></i>").join("")}</div>`);
+stage.append(prog);
+[...prog.children].forEach((b, i) => b.addEventListener("click", () => go(i)));
+
+// ---------------------------------------------------------------- words (for highlighting)
+function spoken(w) { return w.replace(/(\d)\s*[x×]\s*(\d)/g, "$1 by $2").replace(/(\d)×/g, "$1 times"); }
+function addWords(container, item) {
+  const words = String(item.show || "").trim().split(/\s+/).filter(Boolean);
+  let joined = "", ranges = [];
+  for (const w of words) {
+    const span = document.createElement("span");
+    span.className = "w"; span.textContent = w;
+    container.append(span, " ");
+    const sp = spoken(w);
+    if (joined) joined += " ";
+    ranges.push({ el: span, start: joined.length, end: joined.length + sp.length });
+    joined += sp;
+  }
+  const offset = Math.max(0, item.say.indexOf(joined));
+  item.ranges = ranges.map((r) => ({ ...r, start: r.start + offset, end: r.end + offset }));
+  return item;
+}
+function markWords(item, charIndex) {
+  if (!item.ranges) return;
+  for (const r of item.ranges) {
+    r.el.classList.toggle("now", charIndex >= r.start && charIndex < r.end + 1);
+    if (r.end < charIndex) { r.el.classList.add("said"); r.el.classList.remove("now"); }
+  }
+}
+function finishWords(item) { (item.ranges || []).forEach((r) => { r.el.classList.remove("now"); r.el.classList.add("said"); }); }
+function resetWords(slide) { slide.node.querySelectorAll(".w").forEach((w) => w.classList.remove("now", "said")); }
+
+// ---------------------------------------------------------------- narration
+let voices = [], voice = null, narrate = store.get("asm-narrate") !== "off" && !!synth;
+let rate = parseFloat(store.get("asm-rate") || "0.95");
+const voiceSel = $("#voice"), rateSel = $("#rate"), narrBtn = $("#narr");
+function voiceScore(v) {
+  return (/natural|neural|online|premium|enhanced/i.test(v.name) ? 4 : 0) + (v.lang === "en-GB" ? 2 : /^en[-_]/i.test(v.lang) ? 1 : 0);
+}
+const REC = "__recorded__";
+const recorded = Object.keys(D.audio || {}).length > 0;
+let useRecorded = recorded;
+function loadVoices() {
+  voices = synth ? synth.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => voiceScore(b) - voiceScore(a)) : [];
+  const saved = store.get("asm-voice-v2");
+  voice = voices.find((v) => v.name === saved) || voices[0] || null;
+  useRecorded = recorded && !(saved && saved !== REC && voices.some((v) => v.name === saved));
+  voiceSel.innerHTML = (recorded ? `<option value="${REC}">${esc(D.voiceName)}</option>` : "") +
+    voices.map((v) => `<option value="${esc(v.name)}">${esc(v.name.replace(/^Microsoft /, "").replace(/ - English.*| Online \(Natural\)/, (m) => m.includes("Natural") ? " (natural)" : ""))} · browser</option>`).join("");
+  voiceSel.value = useRecorded ? REC : voice ? voice.name : "";
+  voiceSel.hidden = !recorded && !voices.length;
+}
+loadVoices();
+if (synth) synth.addEventListener?.("voiceschanged", loadVoices);
+voiceSel.addEventListener("change", () => {
+  useRecorded = voiceSel.value === REC;
+  if (!useRecorded) voice = voices.find((v) => v.name === voiceSel.value) || voice;
+  store.set("asm-voice-v2", useRecorded ? REC : voice?.name || "");
+  if (playing) restart();
+});
+rateSel.value = String(rate);
+if (rateSel.value !== String(rate)) rateSel.value = "0.95";
+rateSel.addEventListener("change", () => { rate = parseFloat(rateSel.value); store.set("asm-rate", rateSel.value); });
+function paintNarr() { narrBtn.textContent = narrate ? "🔊 Voice on" : "🔇 Voice off"; voiceSel.disabled = !narrate; }
+narrBtn.addEventListener("click", () => { narrate = !narrate && (recorded || !!synth); store.set("asm-narrate", narrate ? "on" : "off"); paintNarr(); if (playing) restart(); });
+if (!synth && !recorded) narrBtn.disabled = true;
+if (recorded && store.get("asm-narrate") !== "off") narrate = true;
+paintNarr();
+
+const player = new Audio();
+player.preload = "auto";
+function playRecorded(item, token, clip) {
+  return new Promise((res) => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(safety); player.onended = player.onerror = null; res(); } };
+    const safety = setTimeout(finish, (clip.dur / (rate / 0.95)) * 1000 + 4000);
+    player.onended = finish; player.onerror = finish;
+    player.src = clip.src;
+    player.playbackRate = rate / 0.95;
+    player.play().catch(finish);
+    const tick = () => {
+      if (done || token !== runToken) return finish();
+      if (player.duration) markWords(item, Math.floor((player.currentTime / player.duration) * item.say.length));
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+const keep = [];
+function sayItem(item, token) {
+  const words = item.say.split(/\s+/).length;
+  const readMs = (words / 2.6) * 1000 / rate + 600;
+  const clip = D.audio?.[item.key];
+  if (narrate && useRecorded && clip) return playRecorded(item, token, clip);
+  if (!narrate || !synth || !voice) {
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const tick = () => {
+        if (token !== runToken) return res();
+        const p = (performance.now() - t0) / readMs;
+        markWords(item, Math.floor(p * item.say.length));
+        if (p >= 1) res(); else requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+  return new Promise((res) => {
+    const u = new SpeechSynthesisUtterance(item.say);
+    u.voice = voice; u.lang = voice.lang; u.rate = rate;
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(safety); res(); } };
+    u.onboundary = (e) => { if (token === runToken && e.name !== "sentence") markWords(item, e.charIndex); };
+    u.onend = finish; u.onerror = finish;
+    const safety = setTimeout(finish, readMs * 2.5 + 4000);
+    keep.push(u); if (keep.length > 20) keep.shift();
+    synth.speak(u);
+  });
+}
+
+// ---------------------------------------------------------------- the animation clock
+// clock.t: seconds of animation since the slide started (already scaled by the slide's speed)
+const clock = { t: 0, running: false, last: 0 };
+const HOLD = 1.6;                      // seconds the end of a looping clip is held before it repeats
+function animTime(s) {
+  if (!s.loop) return s.window[0] + Math.min(clock.t, s.len);
+  const period = s.len + HOLD * s.speed;
+  return s.window[0] + Math.min(clock.t % period, s.len);
+}
+function posterTime(s) { return s.poster ?? s.window[1]; }
+
+const labelEls = new Map();
+function drawLabels(s, S) {
+  const r = s.view.getBoundingClientRect(), k = r.width / s.view.offsetWidth || 1;
+  const W = s.view.offsetWidth, H = s.view.offsetHeight;
+  const want = [];
+  for (const l of S.labels) {
+    let at = Array.isArray(l.at) ? l.at.slice() : D.centers[l.at]?.slice();
+    if (!at) continue;
+    if (!Array.isArray(l.at) && actorOf[l.at]) {
+      const a = M.actors[actorOf[l.at]];
+      if (a.move) { const o = actorOffsetMm(S, actorOf[l.at]); at = at.map((v, i) => v + o[i]); }
+    }
+    want.push({ key: "l:" + l.text, text: l.text, at, cls: "" });
+  }
+  for (const tg of S.tags) {
+    const p = S.pieces[tg.piece]; if (!p) continue;
+    const kind = M.workpiece.kinds[p.kind];
+    want.push({ key: "t:" + tg.piece + tg.text, text: tg.text, at: [p.pos[0], p.pos[1], p.pos[2] + M.workpiece.size[2] + 12], cls: "tag", color: kind.color });
+  }
+  const keys = new Set(want.map((w) => w.key));
+  for (const [key, el] of labelEls) if (!keys.has(key) || el.parentNode !== s.labels) { el.remove(); labelEls.delete(key); }
+  for (const w of want) {
+    let el = labelEls.get(w.key);
+    if (!el) {
+      el = node(`<div class="lbl ${w.cls}" style="--c:${w.color || "var(--accent)"}"><div class="stem"></div><div class="dot"></div><div class="txt">${esc(w.text)}</div></div>`);
+      s.labels.append(el); labelEls.set(w.key, el);
+    }
+    const v = P(w.at).project(camera);
+    w.x = (v.x + 1) / 2 * W; w.y = (1 - v.y) / 2 * H; w.el = el;
+    el.style.left = w.x.toFixed(1) + "px";
+    el.style.top = w.y.toFixed(1) + "px";
+    el.style.opacity = v.z < 1 ? 1 : 0;
+  }
+  // keep the boxes apart: raise a label's stem until its box clears the ones already placed
+  const boxes = [];
+  for (const w of want) {
+    const txt = w.el.lastChild, bw = txt.offsetWidth, bh = 36, tag = w.cls === "tag";
+    let lift = tag ? 8 : 52;
+    for (let n = 0; n < 6; n++) {
+      const b = { l: w.x - bw / 2 - 6, r: w.x + bw / 2 + 6, t: w.y - lift - bh, b: w.y - lift };
+      if (!boxes.some((o) => b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t)) { boxes.push(b); break; }
+      lift += bh + 6;
+      if (n === 5) boxes.push(b);
+    }
+    txt.style.bottom = lift + "px";
+    if (!tag) w.el.firstChild.style.height = (lift - 6) + "px";
+  }
+}
+function drawStatus(s, S) {
+  if (!s.status) return;
+  const col = STATUS[S.hmi] || "#cfd3da";
+  const counts = Object.values(M.workpiece.kinds).map((k) => `${esc(k.tag)} <b>${S.counts[k.bin] || 0}</b>`).join(" · ");
+  const html = `<span class="dot" style="background:${col};box-shadow:0 0 10px ${col}"></span>${esc(S.hmi)}<span class="cnt">${counts}</span>`;
+  if (s.status.dataset.h !== html) { s.status.innerHTML = html; s.status.dataset.h = html; }
+}
+
+let lastFrame = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  const s = slides[cur];
+  if (!ready || !s) return;
+  if (clock.running) clock.t += dt * s.speed;
+  const t = clock.started ? animTime(s) : posterTime(s);
+  const S = stateAt(s, t);
+  apply(S, now / 1000);
+  // points light up as the timeline reaches them (and stay lit)
+  (s.points || []).forEach((p, i) => { if (t >= p.at - 0.01 && (clock.started || !playing)) s.pts[i]?.classList.add("lit"); });
+  updateCamera(s, clock.started ? clock.t / s.speed : 0);
+  controls.update();
+  renderer.render(scene, camera);
+  drawLabels(s, S);
+  drawStatus(s, S);
+}
+
+function mountView(s) {
+  const old = renderer.domElement.parentNode;
+  if (old !== s.view) {
+    if (old) {                          // leave a still of the last frame behind, for the cross-fade
+      const img = new Image(); img.src = renderer.domElement.toDataURL("image/jpeg", 0.85);
+      img.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+      old.replaceChildren(img);
+    }
+    s.view.replaceChildren(renderer.domElement);
+  }
+  sizeView(s);
+}
+function sizeView(s) {
+  const w = s.view.offsetWidth, h = s.view.offsetHeight;
+  if (!w || !h) return;
+  const k = Math.min(innerWidth / 1600, innerHeight / 900);
+  renderer.setPixelRatio(Math.min(2.5, Math.max(1, (devicePixelRatio || 1) * k)));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+
+// ---------------------------------------------------------------- playback
+let cur = 0, playing = false, runToken = 0;
+const playBtn = $("#play"), pos = $("#pos");
+function paint() {
+  slides.forEach((s, i) => s.node.classList.toggle("on", i === cur));
+  [...prog.children].forEach((b, i) => { b.classList.toggle("done", i < cur); b.classList.toggle("cur", i === cur); });
+  prog.classList.toggle("paused", !playing);
+  playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play";
+  pos.textContent = `${cur + 1} / ${slides.length}`;
+}
+function narrSecs(s) {
+  return s.script.reduce((n, it) => {
+    const clip = useRecorded && narrate ? D.audio?.[it.key] : null;
+    return n + (clip ? clip.dur / (rate / 0.95) : it.say.split(/\s+/).length / 2.6 / rate) + 0.16;
+  }, 0);
+}
+function estimate(s) { return Math.max(4, Math.max(narrSecs(s), kindOf(s) === "hero" ? 2 : s.len / s.speed) + 1.8); }
+function stopAll() { runToken++; if (synth) synth.cancel(); player.pause(); clock.running = false; }
+function go(i, keepPlaying = playing) {
+  stopAll();
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  const s = slides[cur];
+  resetWords(s);
+  s.node.querySelectorAll(".say").forEach((p) => p.classList.add("pending"));
+  s.pts.forEach((p) => p.classList.remove("lit"));
+  s.node.classList.remove("on"); void s.node.offsetWidth;
+  playing = keepPlaying;
+  clock.t = 0; clock.started = false;
+  prog.children[cur].style.setProperty("--dur", estimate(s) + "s");
+  prog.children[cur].classList.remove("cur"); void prog.offsetWidth;
+  paint();
+  if (ready) { mountView(s); aim(s, false); }
+  if (playing) run(cur);
+}
+function restart() { go(cur, true); }
+
+async function run(i) {
+  const token = ++runToken, s = slides[i];
+  await sleep(650);
+  if (token !== runToken) return;
+  clock.t = 0; clock.started = true; clock.running = true;
+  for (const item of s.script) {
+    if (token !== runToken) return;
+    await sayItem(item, token);
+    if (token !== runToken) return;
+    finishWords(item);
+    await sleep(160);
+  }
+  if (kindOf(s) === "hero") await sleep(2200);       // title/done: the machine just keeps running behind
+  else while (clock.t < s.len) {                     // let the animation finish its first pass
+    await sleep(100);
+    if (token !== runToken) return;
+  }
+  await sleep(s.loop ? 600 : 1300);
+  if (token !== runToken) return;
+  if (cur < slides.length - 1) go(cur + 1, true);
+  else { playing = false; clock.running = false; paint(); }
+}
+function togglePlay() {
+  if (playing) { playing = false; stopAll(); paint(); }
+  else if (cur === slides.length - 1 && clock.started) go(0, true);
+  else go(cur, true);
+}
+
+// ---------------------------------------------------------------- controls, keys, layout
+$("#prev").addEventListener("click", () => go(cur - 1));
+$("#next").addEventListener("click", () => go(cur + 1));
+playBtn.addEventListener("click", togglePlay);
+$("#fs").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {});
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === " " || e.key === "k") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowRight" || e.key === "PageDown") go(cur + 1);
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") go(cur - 1);
+  else if (e.key === "f") $("#fs").click();
+  else if (e.key === "m") narrBtn.click();
+  else if (e.key === "Home") go(0);
+});
+$("#st-title").textContent = D.title;
+$("#st-sub").textContent = `${D.kicker} · live 3D · ${slides.length} slides`;
+$("#st-voice").textContent = recorded ? "Narrated: turn your sound on." :
+  "Narrated by your computer's built-in voice: turn your sound on. Best in Microsoft Edge or Google Chrome.";
+$("#go").addEventListener("click", () => { $("#start").remove(); loadVoices(); go(0, true); });
+
+const bar = $("#bar");
+let idle;
+function wake() { bar.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => { if (playing) bar.classList.add("idle"); }, 2600); }
+["mousemove", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, wake, { passive: true }));
+
+function fit() {
+  const k = Math.min(innerWidth / 1600, innerHeight / 900);
+  stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+  if (ready) sizeView(slides[cur]);
+}
+addEventListener("resize", fit);
+fit();
+go(0, false);
+wake();
+requestAnimationFrame(frame);
+loaded.then(() => {
+  mountView(slides[cur]); aim(slides[cur], true);
+  const b = $("#go"); if (b) { b.disabled = false; b.textContent = "▶ Start"; }
+}).catch((e) => { slides.forEach((s) => { s.view.innerHTML = `<div class="loading">Could not load the 3D model: ${esc(e?.message || e)}</div>`; }); });
+
+// for automated checks: window.__op.state(), __op.go(i), __op.seek(t) (freezes at timeline time t)
+window.__op = {
+  state: () => ({ slide: cur, id: slides[cur].id, kind: slides[cur].kind, playing, ready, clock: clock.t, len: slides[cur].len,
+                  voice: useRecorded ? D.voiceName : voice?.name, recorded: useRecorded, narrate, audioPlaying: !player.paused }),
+  go, slides: () => slides.length,
+  seek: (t) => { const s = slides[cur]; stopAll(); playing = false; paint(); s.poster = t; clock.started = false; },
+  machine: (t) => stateAt(slides[cur], t ?? animTime(slides[cur])),
+  cam: (c) => { Object.assign(slides[cur].camera, c); aim(slides[cur], true); return slides[cur].camera; },
+};
+</script>
+</body>
+</html>

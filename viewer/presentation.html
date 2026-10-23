@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · Narrated assembly instructions</title>
+<style>
+:root { --ink:#1d2025; --muted:#5d6470; --accent:#ff6b00; --dark:#1d2025; --card:#f1f2f5; --line:#e2e5ea;
+        --warn-bg:#fff4e5; --warn-ink:#8a4b00; --font:"Segoe UI", Arial, Helvetica, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; background:#0f1114; color:var(--ink); font-family:var(--font); overflow:hidden; }
+#stage { position:absolute; left:50%; top:50%; width:1600px; height:900px; transform-origin:center; background:#fff;
+         overflow:hidden; box-shadow:0 0 0 1px #000; }
+.slide { position:absolute; inset:0; opacity:0; transform:scale(1.015); transition:opacity .6s ease, transform .8s ease;
+         pointer-events:none; }
+.slide.on { opacity:1; transform:none; pointer-events:auto; }
+.slide.dark { background:var(--dark); color:#fff; }
+.on .a { animation: rise .75s cubic-bezier(.2,.75,.2,1) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes rise { from { opacity:0; transform:translateY(26px); } }
+.on .pop { animation: pop .5s cubic-bezier(.2,.9,.3,1.3) both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes pop { from { opacity:0; transform:scale(.85); } }
+.on .kb { animation: kb 16s ease-out both; }
+@keyframes kb { from { transform:scale(1); } to { transform:scale(1.07); } }
+.on .float { animation: float 6s ease-in-out infinite alternate; }
+@keyframes float { from { transform:translateY(-6px); } to { transform:translateY(6px); } }
+
+h1, h2, h3, p { margin:0; }
+.head { position:absolute; left:64px; top:44px; right:64px; display:flex; align-items:center; gap:22px; }
+.head h2 { font-size:46px; font-weight:700; letter-spacing:-.01em; }
+.num { flex:none; width:76px; height:76px; border-radius:50%; background:var(--accent); color:#fff; display:grid;
+       place-items:center; font-size:36px; font-weight:700; }
+.sub { color:var(--muted); font-size:22px; margin-top:6px; }
+.card { position:absolute; background:#fff; border-radius:22px; overflow:hidden; }
+.card img, .card video { width:100%; height:100%; object-fit:contain; display:block; }
+.frame { border:2px solid var(--line); }
+
+/* title + done */
+.hero-text { position:absolute; left:80px; top:0; bottom:0; width:640px; display:flex; flex-direction:column; justify-content:center; }
+.kicker { color:var(--accent); font-size:28px; font-weight:700; margin-bottom:14px; }
+.hero-text h1 { font-size:84px; line-height:1.02; font-weight:800; letter-spacing:-.02em; }
+.hero-text .stats { font-size:28px; color:#aeb4be; margin-top:22px; }
+.credit { position:absolute; left:80px; bottom:48px; width:640px; color:#8f96a3; font-size:16px; }
+.hero-img { right:70px; top:90px; width:760px; height:720px; padding:36px; }
+
+/* overview */
+.ov-img { left:64px; top:170px; width:960px; height:660px; background:var(--card); padding:28px; }
+.ov-img img { border-radius:12px; background:#fff; }
+.stat { position:absolute; left:1090px; width:440px; }
+.stat b { display:block; font-size:92px; line-height:1; color:var(--accent); font-weight:800; }
+.stat span { font-size:24px; color:var(--muted); }
+.tools { position:absolute; left:1090px; top:650px; width:440px; font-size:24px; }
+.tools h3 { font-size:28px; margin-bottom:6px; }
+
+/* parts */
+.grid { position:absolute; left:64px; right:64px; top:170px; bottom:80px; display:grid; gap:18px; }
+.part { background:var(--card); border-radius:18px; padding:12px; display:flex; flex-direction:column; min-height:0;
+        transition: box-shadow .25s, transform .25s; }
+.part .pic { flex:1; min-height:0; background:#fff; border-radius:12px; padding:10px; }
+.part .pic img { width:100%; height:100%; object-fit:contain; }
+.part .nm { font-size:19px; font-weight:700; margin-top:10px; line-height:1.2; }
+.part .qty { color:var(--accent); }
+.part.lit { box-shadow:0 0 0 4px var(--accent); transform:translateY(-4px); }
+.flist { position:absolute; left:64px; right:64px; top:170px; bottom:60px; display:grid; grid-template-columns:1fr 1fr; gap:40px; }
+.frow { display:flex; align-items:center; gap:14px; font-size:19px; height:40px; }
+.frow .t { width:36px; height:36px; flex:none; background:var(--card); border-radius:8px; padding:3px; }
+.frow .t img { width:100%; height:100%; object-fit:contain; }
+.frow .qty { color:var(--accent); font-weight:700; min-width:48px; text-align:right; }
+
+/* steps */
+.media { left:64px; top:150px; width:960px; height:690px; }
+.media .still, .media video { position:absolute; inset:0; }
+.media video { opacity:0; transition:opacity .3s; background:#fff; }
+.media video.ready { opacity:1; }
+.replay { position:absolute; right:18px; bottom:16px; z-index:2; border:0; border-radius:999px; padding:10px 18px;
+          background:rgba(29,32,37,.82); color:#fff; font:600 17px var(--font); cursor:pointer; }
+.side { position:absolute; left:1070px; top:150px; width:466px; bottom:60px; display:flex; flex-direction:column; gap:22px; }
+.say { font-size:30px; line-height:1.38; }
+.say .w { transition: color .15s, background .15s; border-radius:6px; }
+.say .w.now { background:var(--accent); color:#fff; box-shadow:0 0 0 3px var(--accent); }
+.say .w.said { color:var(--ink); }
+.say.pending .w:not(.said):not(.now) { color:#8d939d; }
+.label { font-size:17px; font-weight:700; color:var(--muted); letter-spacing:.02em; }
+.plist { display:flex; flex-direction:column; gap:12px; }
+.prow { display:flex; align-items:center; gap:16px; font-size:24px; font-weight:700; }
+.prow .t { width:76px; height:76px; flex:none; background:var(--card); border-radius:12px; padding:6px; }
+.prow .t img { width:100%; height:100%; object-fit:contain; }
+.prow .qty { color:var(--accent); }
+.plist.compact { gap:8px; }
+.plist.compact .prow { font-size:19px; gap:12px; }
+.plist.compact .prow .t { width:50px; height:50px; padding:4px; }
+.prow.more { font-size:16px; font-weight:400; color:var(--muted); }
+.tl { font-size:22px; color:var(--muted); }
+.note { margin-top:auto; background:var(--warn-bg); color:var(--warn-ink); border-radius:16px; padding:18px 22px; font-size:24px;
+        line-height:1.35; }
+.note b { display:block; font-size:17px; letter-spacing:.02em; margin-bottom:4px; }
+.note .w.now { background:var(--warn-ink); color:#fff; box-shadow:0 0 0 3px var(--warn-ink); }
+.note.say.pending .w:not(.said):not(.now) { color:#c4996a; }
+.turned { position:absolute; left:20px; top:16px; z-index:2; background:rgba(29,32,37,.82); color:#fff; border-radius:999px;
+          padding:8px 16px; font-size:17px; font-weight:600; }
+
+/* how to use it */
+.us-img { left:64px; top:150px; width:580px; height:690px; padding:10px; }
+.ulist { position:absolute; left:680px; right:64px; top:150px; bottom:52px; display:flex; flex-direction:column; gap:6px; }
+.urow { display:flex; gap:16px; align-items:flex-start; font-size:21px; line-height:1.32; padding:6px 12px; border-radius:14px;
+        transition: background .25s; }
+.urow .n { flex:none; width:38px; height:38px; border-radius:50%; background:var(--accent); color:#fff; display:grid;
+           place-items:center; font-size:19px; font-weight:700; margin-top:-3px; }
+.urow .say, .ulist .note .say { font-size:inherit; line-height:inherit; }
+.urow.lit { background:var(--card); }
+.ulist .note { font-size:19px; padding:14px 20px; }
+
+/* progress (inside the stage) */
+#prog { position:absolute; left:0; right:0; bottom:0; height:8px; display:flex; gap:3px; z-index:5; }
+#prog i { flex:1; background:rgba(127,127,127,.25); cursor:pointer; position:relative; overflow:hidden; }
+#prog i.done { background:var(--accent); }
+#prog i.cur::after { content:""; position:absolute; inset:0; background:var(--accent); transform-origin:left;
+                     animation: fill var(--dur, 6s) linear both; }
+#prog.paused i.cur::after { animation-play-state:paused; }
+@keyframes fill { from { transform:scaleX(0); } }
+
+/* controls */
+#bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); display:flex; align-items:center; gap:8px;
+       background:rgba(20,22,26,.9); color:#fff; border-radius:16px; padding:8px 10px; z-index:10; transition:opacity .4s;
+       font:15px var(--font); backdrop-filter: blur(6px); max-width:calc(100vw - 24px); flex-wrap:wrap; justify-content:center; }
+#bar.idle { opacity:0; }
+#bar button, #bar select { font:inherit; color:#fff; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14);
+       border-radius:10px; padding:8px 12px; cursor:pointer; }
+#bar button:hover, #bar select:hover { background:rgba(255,255,255,.16); }
+#bar .main { background:var(--accent); border-color:var(--accent); min-width:96px; font-weight:700; }
+#bar select { max-width:230px; }
+#bar select option { color:#000; }
+#pos { min-width:64px; text-align:center; color:#cfd3da; }
+#start { position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:rgba(10,12,15,.72); }
+#start .box { background:#fff; border-radius:24px; padding:40px 44px; width:min(560px, calc(100vw - 32px)); text-align:center;
+              font-family:var(--font); }
+#start h1 { font-size:34px; margin-bottom:8px; }
+#start p { color:var(--muted); font-size:17px; line-height:1.5; margin:10px 0 0; }
+#start button { margin-top:22px; font:700 22px var(--font); color:#fff; background:var(--accent); border:0; border-radius:14px;
+                padding:16px 34px; cursor:pointer; }
+@media (prefers-reduced-motion: reduce) { .on .a, .on .pop, .on .kb, .on .float { animation:none; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="bar">
+  <button id="prev" title="Previous (←)" aria-label="Previous slide">◀</button>
+  <button id="play" class="main" title="Play / pause (space)">▶ Play</button>
+  <button id="next" title="Next (→)" aria-label="Next slide">▶▶</button>
+  <span id="pos"></span>
+  <button id="narr" title="Narration on/off (M)">🔊 Voice on</button>
+  <select id="voice" title="Voice" aria-label="Voice"></select>
+  <select id="rate" title="Speed" aria-label="Speed">
+    <option value="0.85">0.85×</option><option value="0.95" selected>Normal</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option>
+  </select>
+  <button id="fs" title="Full screen (F)">⛶</button>
+</div>
+<div id="start"><div class="box">
+  <h1 id="st-title"></h1>
+  <p id="st-sub"></p>
+  <button id="go">▶ Start presentation</button>
+  <p id="st-voice">Narrated: turn your sound on.</p>
+  <p>Keys: space = play/pause, ← → = back/next, F = full screen.</p>
+</div></div>
+
+<script>/*__DATA__*/</script>
+<script>
+"use strict";
+const D = window.ASM;
+const $ = (s, r = document) => r.querySelector(s);
+const stage = $("#stage");
+const synth = window.speechSynthesis || null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+function node(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; }
+
+// ---------------------------------------------------------------- words (for highlighting)
+// Each displayed word knows where it sits in the spoken text, so word-boundary events from the
+// voice light up the right word even when the spoken form differs ("M5×30" is said "M5 by 30").
+function spoken(w) { return w.replace(/(\d)\s*[x×]\s*(\d)/g, "$1 by $2").replace(/(\d)×/g, "$1 times"); }
+
+function addWords(container, item) {   // item.show as word spans; ranges point into item.say
+  const words = String(item.show || "").trim().split(/\s+/).filter(Boolean);
+  let joined = "", ranges = [];
+  for (const w of words) {
+    const span = document.createElement("span");
+    span.className = "w"; span.textContent = w;
+    container.append(span, " ");
+    const sp = spoken(w);
+    if (joined) joined += " ";
+    ranges.push({ el: span, start: joined.length, end: joined.length + sp.length });
+    joined += sp;
+  }
+  const offset = Math.max(0, item.say.indexOf(joined));   // e.g. after "Note: "
+  item.ranges = ranges.map((r) => ({ ...r, start: r.start + offset, end: r.end + offset }));
+  return item;
+}
+function markWords(item, charIndex) {
+  if (!item.ranges) return;
+  for (const r of item.ranges) {
+    r.el.classList.toggle("now", charIndex >= r.start && charIndex < r.end + 1);
+    if (r.end < charIndex) { r.el.classList.add("said"); r.el.classList.remove("now"); }
+  }
+}
+function finishWords(item) { (item.ranges || []).forEach((r) => { r.el.classList.remove("now"); r.el.classList.add("said"); }); }
+function resetWords(slide) { slide.node.querySelectorAll(".w").forEach((w) => w.classList.remove("now", "said")); }
+
+// ---------------------------------------------------------------- slides
+const slides = [];
+const N = D.steps.length;
+
+function addSlide(kind, html, script, extra = {}) {
+  const n = node(`<section class="slide ${kind === "title" || kind === "done" ? "dark" : ""}">${html}</section>`);
+  stage.append(n);
+  const s = { kind, node: n, script, ...extra };
+  slides.push(s);
+  return s;
+}
+
+addSlide("title", `
+  <div class="hero-text">
+    <div class="kicker a" style="--d:100">Assembly instructions</div>
+    <h1 class="a" style="--d:250">${esc(D.title)}</h1>
+    <div class="stats a" style="--d:450">${D.stats.steps} steps · ${D.stats.parts} parts</div>
+  </div>
+  ${D.credit ? `<div class="credit a" style="--d:700">${esc(D.credit)}</div>` : ""}
+  <div class="card hero-img pop" style="--d:300"><img class="float" alt="${esc(D.title)}, assembled" src="${D.assembled}"></div>`,
+  D.script.title);
+
+{
+  const stats = [[D.stats.steps, "steps"], [D.stats.parts, "parts"], [D.stats.types, "different part types"]];
+  addSlide("overview", `
+    <div class="head a"><h2>What you're building</h2></div>
+    <div class="card ov-img pop" style="--d:150"><img class="kb" alt="Exploded view" src="${D.exploded}"></div>
+    ${stats.map(([n, l], i) => `<div class="stat a" style="top:${170 + i * 150}px;--d:${350 + i * 180}"><b data-count="${n}">${n}</b><span>${l}</span></div>`).join("")}
+    <div class="tools a" style="--d:900"><h3>Tools</h3>${esc(D.tools.length ? D.tools.join(", ") : "No special tools")}</div>`,
+    D.script.overview);
+}
+
+{
+  // Short parts lists: one slide, each card lit as it's read out. Long ones (big machines): pages of
+  // part cards plus a fastener list, with a one-line summary read on the first page.
+  const big = D.families.length > 16;
+  const cardFams = big ? D.families.filter((f) => f.kind !== "fastener") : D.families;
+  const fasteners = big ? D.families.filter((f) => f.kind === "fastener") : [];
+  const per = big ? 24 : 18;
+  const pages = Math.max(1, Math.ceil(cardFams.length / per));
+  for (let p = 0; p < pages; p++) {
+    const fams = cardFams.slice(p * per, (p + 1) * per), n = fams.length;
+    const cols = big ? 6 : n <= 10 ? 5 : 6, rows = big ? 4 : Math.ceil(n / cols);
+    const s = addSlide("parts", `
+      <div class="head a"><div><h2>Parts${pages > 1 ? ` <span class="sub" style="display:inline">${p + 1} of ${pages}</span>` : ""}</h2>
+        <div class="sub">${D.stats.parts} parts in ${D.stats.types} types</div></div></div>
+      <div class="grid" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">
+        ${fams.map((f, i) => `<div class="part pop" style="--d:${200 + i * 40}"><div class="pic"><img alt="" src="${f.img}"></div>
+          <div class="nm">${f.count > 1 ? `<span class="qty">${f.count}× </span>` : ""}${esc(f.name)}</div></div>`).join("")}
+      </div>`, []);
+    if (p === 0) {
+      const cards = [...s.node.querySelectorAll(".part")];
+      const lit = (i) => cards.forEach((c, j) => c.classList.toggle("lit", i === j));
+      s.script = D.script.parts.map((it) => {
+        const m = /^part(\d+)$/.exec(it.key);
+        return m ? { ...it, onstart: () => lit(+m[1]) } : it;
+      });
+      s.after = () => lit(-1);
+    }
+  }
+  if (fasteners.length) {
+    const half = Math.ceil(fasteners.length / 2);
+    const col = (list, d0) => list.map((f, i) => `<div class="frow a" style="--d:${d0 + i * 25}"><div class="t"><img alt="" src="${f.img}"></div>
+      <span class="qty">${f.count}×</span><span>${esc(f.name)}</span></div>`).join("");
+    addSlide("parts", `
+      <div class="head a"><div><h2>Fasteners</h2><div class="sub">${fasteners.reduce((n, f) => n + f.count, 0)} screws, nuts and other fasteners</div></div></div>
+      <div class="flist"><div>${col(fasteners.slice(0, half), 150)}</div><div>${col(fasteners.slice(half), 150 + half * 25)}</div></div>`, []);
+  }
+}
+
+// Parts used in a step: compact rows when there are many kinds, and a "+ N more" line past seven.
+function partRows(st) {
+  const max = st.note ? 6 : 7;
+  const shown = st.parts.length > max ? st.parts.slice(0, max - 1) : st.parts;
+  const rest = st.parts.slice(shown.length);
+  return shown.map((p, i) => `<div class="prow a" style="--d:${550 + i * 100}"><div class="t"><img alt="" src="${p.img}"></div>
+      <div>${p.count > 1 ? `<span class="qty">${p.count}× </span>` : ""}${esc(p.name)}</div></div>`).join("")
+    + (rest.length ? `<div class="prow more a" style="--d:${550 + shown.length * 100}">+ ${rest.reduce((n, p) => n + p.count, 0)} more: ${esc(rest.map((p) => p.name).join(", "))}</div>` : "");
+}
+
+for (const st of D.steps) {
+  const s = addSlide("step", `
+    <div class="head a"><div class="num">${st.index}</div><h2>${esc(st.title)}</h2></div>
+    <div class="card media frame pop" style="--d:120">
+      <img class="still" alt="Step ${st.index}: ${esc(st.title)}" src="${st.img}">
+      ${st.underside ? `<div class="turned">Underside view</div>` : ""}
+      ${D.video && st.clip ? `<button class="replay" title="Replay this step's animation">↻ Replay</button>` : ""}
+    </div>
+    <div class="side">
+      <p class="say a pending" style="--d:300"></p>
+      <div class="a" style="--d:450"><div class="label">In this step</div></div>
+      <div class="plist${st.parts.length > 4 ? " compact" : ""}">${partRows(st)}</div>
+      ${st.tools.length ? `<div class="tl a" style="--d:800">Tools: ${esc(st.tools.join(", "))}</div>` : ""}
+      ${st.note ? `<div class="note a" style="--d:950"><b>Note</b><span class="say pending"></span></div>` : ""}
+    </div>`, [], { step: st });
+  const textBox = s.node.querySelector("p.say"), noteBox = s.node.querySelector(".note .say");
+  s.script = D.script.steps[st.index].map((it) => {
+    const item = { ...it };
+    if (it.role === "text") addWords(textBox, item);
+    else if (it.role === "note" && noteBox) addWords(noteBox, item);
+    return item;
+  });
+  s.node.querySelector(".replay")?.addEventListener("click", () => playClip(s, ++clipToken));
+}
+
+if (D.usage) {
+  // How to use the finished thing: each numbered instruction lights up as it's read out.
+  const u = D.usage;
+  const s = addSlide("usage", `
+    <div class="head a"><h2>${esc(u.title)}</h2></div>
+    <div class="card us-img frame pop" style="--d:120"><img alt="${esc(D.title)}, ready to use" src="${u.img}"></div>
+    <div class="ulist">
+      ${u.steps.map((t, i) => `<div class="urow a" style="--d:${300 + i * 90}"><div class="n">${i + 1}</div><span class="say pending"></span></div>`).join("")}
+      ${u.note ? `<div class="note a" style="--d:${300 + u.steps.length * 90}"><b>Note</b><span class="say pending"></span></div>` : ""}
+    </div>`, []);
+  const rows = [...s.node.querySelectorAll(".urow")], noteBox = s.node.querySelector(".note .say");
+  const lit = (i) => rows.forEach((r, j) => r.classList.toggle("lit", i === j));
+  s.script = D.script.usage.map((it) => {
+    const item = { ...it }, m = /^usage(\d+)$/.exec(it.key);
+    if (m) { addWords(rows[+m[1]].querySelector(".say"), item); item.onstart = () => lit(+m[1]); }
+    else if (it.role === "note" && noteBox) { addWords(noteBox, item); item.onstart = () => lit(-1); }
+    return item;
+  });
+  s.after = () => lit(-1);
+}
+
+addSlide("done", `
+  <div class="hero-text">
+    <div class="kicker a" style="--d:100">Step ${N} of ${N} done</div>
+    <h1 class="a" style="--d:250">Assembly complete</h1>
+    <div class="stats a" style="--d:450">All ${D.stats.parts} parts of the ${esc(D.title)} are in place.</div>
+  </div>
+  <div class="card hero-img pop" style="--d:300"><img class="float" alt="${esc(D.title)}, complete" src="${D.assembled}"></div>`,
+  D.script.done);
+
+// progress bar
+const prog = node(`<div id="prog">${slides.map(() => "<i></i>").join("")}</div>`);
+stage.append(prog);
+[...prog.children].forEach((b, i) => b.addEventListener("click", () => go(i)));
+
+// ---------------------------------------------------------------- video clips
+const video = document.createElement("video");
+video.muted = true; video.playsInline = true; video.preload = "auto";
+let videoReady = Promise.resolve(false);
+if (D.video) {
+  videoReady = fetch(D.video).then((r) => r.blob()).then((b) => {
+    video.src = URL.createObjectURL(b);
+    return new Promise((res) => { video.addEventListener("loadeddata", () => res(true), { once: true });
+                                  video.addEventListener("error", () => res(false), { once: true }); });
+  }).catch(() => false);
+}
+let clipToken = 0;
+
+function seek(t) {
+  return new Promise((res) => {
+    if (Math.abs(video.currentTime - t) < 0.01) return res();
+    video.addEventListener("seeked", res, { once: true });
+    video.currentTime = t;
+    setTimeout(res, 1500);
+  });
+}
+async function showClipEnd(s) {        // final state of the step, without playing
+  if (!(await videoReady) || !s.step?.clip) return;
+  s.node.querySelector(".media").append(video);
+  video.pause();
+  await seek(Math.max(0, s.step.clip.end - 0.02));
+  video.classList.add("ready");
+}
+async function playClip(s, token) {
+  const clip = s.step?.clip;
+  if (!clip || !(await videoReady)) return;
+  s.node.querySelector(".media").append(video);
+  video.pause();
+  await seek(Math.max(0, clip.start - 0.35));   // a moment before, so the camera's move is visible
+  if (token !== clipToken) return;
+  video.classList.add("ready");
+  video.playbackRate = 0.75;                     // the clips are short: slow them down a little
+  try { await video.play(); } catch { return; }
+  await new Promise((res) => {
+    const stopAt = () => { if (video.currentTime >= clip.end - 0.02 || token !== clipToken) { video.removeEventListener("timeupdate", stopAt); res(); } };
+    video.addEventListener("timeupdate", stopAt);
+    setTimeout(res, ((clip.end - clip.start) / 0.75 + 3) * 1000);
+  });
+  if (token === clipToken) { video.pause(); await seek(clip.end - 0.02); }
+}
+
+// ---------------------------------------------------------------- narration
+let voices = [], voice = null, narrate = store.get("asm-narrate") !== "off" && !!synth;
+let rate = parseFloat(store.get("asm-rate") || "0.95");
+const voiceSel = $("#voice"), rateSel = $("#rate"), narrBtn = $("#narr");
+
+function voiceScore(v) {
+  return (/natural|neural|online|premium|enhanced/i.test(v.name) ? 4 : 0) + (v.lang === "en-GB" ? 2 : /^en[-_]/i.test(v.lang) ? 1 : 0);
+}
+// Narration modes: the recorded voice (MP3s embedded at build time: sounds the same everywhere),
+// else a browser voice (Web Speech API), else silent pacing.
+const REC = "__recorded__";
+const recorded = Object.keys(D.audio || {}).length > 0;
+let useRecorded = recorded;
+function loadVoices() {
+  voices = synth ? synth.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => voiceScore(b) - voiceScore(a)) : [];
+  const saved = store.get("asm-voice-v2");
+  voice = voices.find((v) => v.name === saved) || voices[0] || null;
+  useRecorded = recorded && !(saved && saved !== REC && voices.some((v) => v.name === saved));
+  voiceSel.innerHTML = (recorded ? `<option value="${REC}">${esc(D.voiceName)}</option>` : "") +
+    voices.map((v) => `<option value="${esc(v.name)}">${esc(v.name.replace(/^Microsoft /, "").replace(/ - English.*| Online \(Natural\)/, (m) => m.includes("Natural") ? " (natural)" : ""))} · browser</option>`).join("");
+  voiceSel.value = useRecorded ? REC : voice ? voice.name : "";
+  voiceSel.hidden = !recorded && !voices.length;
+}
+loadVoices();
+if (synth) synth.addEventListener?.("voiceschanged", loadVoices);
+voiceSel.addEventListener("change", () => {
+  useRecorded = voiceSel.value === REC;
+  if (!useRecorded) voice = voices.find((v) => v.name === voiceSel.value) || voice;
+  store.set("asm-voice-v2", useRecorded ? REC : voice?.name || "");
+  if (playing) restart();
+});
+rateSel.value = String(rate);
+if (rateSel.value !== String(rate)) rateSel.value = "0.95";
+rateSel.addEventListener("change", () => { rate = parseFloat(rateSel.value); store.set("asm-rate", rateSel.value); });
+function paintNarr() { narrBtn.textContent = narrate ? "🔊 Voice on" : "🔇 Voice off"; voiceSel.disabled = !narrate; }
+narrBtn.addEventListener("click", () => { narrate = !narrate && (recorded || !!synth); store.set("asm-narrate", narrate ? "on" : "off"); paintNarr(); if (playing) restart(); });
+if (!synth && !recorded) narrBtn.disabled = true;
+if (recorded && store.get("asm-narrate") !== "off") narrate = true;
+paintNarr();
+
+const player = new Audio();
+player.preload = "auto";
+function playRecorded(item, token, clip) {
+  return new Promise((res) => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(safety); player.onended = player.onerror = null; res(); } };
+    const safety = setTimeout(finish, (clip.dur / (rate / 0.95)) * 1000 + 4000);
+    player.onended = finish; player.onerror = finish;
+    player.src = clip.src;
+    player.playbackRate = rate / 0.95;            // "Normal" (0.95) = the recording's own pace
+    player.play().catch(finish);
+    const tick = () => {
+      if (done || token !== runToken) return finish();
+      if (player.duration) markWords(item, Math.floor((player.currentTime / player.duration) * item.say.length));
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+
+const keep = [];   // Chrome drops utterances that are garbage-collected mid-sentence
+function sayItem(item, token) {
+  const words = item.say.split(/\s+/).length;
+  const readMs = (words / 2.6) * 1000 / rate + 600;
+  const clip = D.audio?.[item.key];
+  if (narrate && useRecorded && clip) return playRecorded(item, token, clip);
+  if (!narrate || !synth || !voice) {
+    // Silent mode: light the words up at reading pace.
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const tick = () => {
+        if (token !== runToken) return res();
+        const p = (performance.now() - t0) / readMs;
+        markWords(item, Math.floor(p * item.say.length));
+        if (p >= 1) res(); else requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+  return new Promise((res) => {
+    const u = new SpeechSynthesisUtterance(item.say);
+    u.voice = voice; u.lang = voice.lang; u.rate = rate;
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(safety); res(); } };
+    u.onboundary = (e) => { if (token === runToken && e.name !== "sentence") markWords(item, e.charIndex); };
+    u.onend = finish; u.onerror = finish;
+    const safety = setTimeout(finish, readMs * 2.5 + 4000);
+    keep.push(u); if (keep.length > 20) keep.shift();
+    synth.speak(u);
+  });
+}
+
+// ---------------------------------------------------------------- playback
+let cur = 0, playing = false, runToken = 0;
+const playBtn = $("#play"), pos = $("#pos");
+
+function paint() {
+  slides.forEach((s, i) => s.node.classList.toggle("on", i === cur));
+  [...prog.children].forEach((b, i) => { b.classList.toggle("done", i < cur); b.classList.toggle("cur", i === cur); });
+  prog.classList.toggle("paused", !playing);
+  playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play";
+  const s = slides[cur];
+  pos.textContent = s.kind === "step" ? `Step ${s.step.index} / ${N}` : `${cur + 1} / ${slides.length}`;
+}
+function estimate(s) {   // for the progress bar animation
+  const secs = s.script.reduce((n, it) => {
+    const clip = useRecorded && narrate ? D.audio?.[it.key] : null;
+    return n + (clip ? clip.dur / (rate / 0.95) : it.say.split(/\s+/).length / 2.6 / rate) + 0.16;
+  }, 0);
+  return Math.max(4, secs + (s.kind === "step" ? 2 : 1.5));
+}
+function stopAll() {
+  runToken++; clipToken++;
+  if (synth) synth.cancel();
+  player.pause();
+  video.pause();
+}
+function go(i, keepPlaying = playing) {
+  stopAll();
+  const prev = slides[cur];
+  prev.after?.();
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  const s = slides[cur];
+  resetWords(s);
+  s.node.querySelectorAll(".say").forEach((p) => p.classList.add("pending"));
+  // restart entry animations
+  s.node.classList.remove("on"); void s.node.offsetWidth;
+  playing = keepPlaying;
+  prog.children[cur].style.setProperty("--dur", estimate(s) + "s");
+  prog.children[cur].classList.remove("cur"); void prog.offsetWidth;
+  paint();
+  if (s.kind === "overview") countUp(s);
+  if (playing) run(cur); else if (s.kind === "step") { video.classList.remove("ready"); showClipEnd(s); }
+}
+function restart() { go(cur, true); }
+
+async function run(i) {
+  const token = ++runToken, s = slides[i];
+  const myClip = ++clipToken;
+  video.classList.remove("ready");
+  await sleep(650);                                    // let the slide animate in
+  if (token !== runToken) return;
+  const clip = s.kind === "step" ? playClip(s, myClip) : Promise.resolve();
+  for (const item of s.script) {
+    if (token !== runToken) return;
+    item.onstart?.();
+    await sayItem(item, token);
+    if (token !== runToken) return;
+    finishWords(item);
+    await sleep(160);
+  }
+  s.after?.();
+  await clip;
+  if (token !== runToken) return;
+  await sleep(1100);
+  if (token !== runToken) return;
+  if (cur < slides.length - 1) go(cur + 1, true);
+  else { playing = false; paint(); }
+}
+
+function countUp(s) {
+  s.node.querySelectorAll("[data-count]").forEach((b) => {
+    const n = +b.dataset.count, t0 = performance.now();
+    const tick = () => { const p = Math.min(1, (performance.now() - t0) / 1200); b.textContent = Math.round(n * (1 - Math.pow(1 - p, 3)));
+                         if (p < 1) requestAnimationFrame(tick); };
+    tick();
+  });
+}
+
+function togglePlay() {
+  if (playing) { playing = false; stopAll(); paint(); }
+  else { if (cur === slides.length - 1) go(0, true); else go(cur, true); }
+}
+
+// ---------------------------------------------------------------- controls, keys, layout
+$("#prev").addEventListener("click", () => go(cur - 1));
+$("#next").addEventListener("click", () => go(cur + 1));
+playBtn.addEventListener("click", togglePlay);
+$("#fs").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {});
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === " " || e.key === "k") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowRight" || e.key === "PageDown") go(cur + 1);
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") go(cur - 1);
+  else if (e.key === "f") $("#fs").click();
+  else if (e.key === "m") narrBtn.click();
+  else if (e.key === "Home") go(0);
+});
+$("#st-title").textContent = D.title;
+$("#st-sub").textContent = `Narrated assembly instructions · ${D.stats.steps} steps · ${D.stats.parts} parts`;
+$("#st-voice").textContent = recorded ? "Narrated: turn your sound on." :
+  "Narrated by your computer's built-in voice: turn your sound on. Best in Microsoft Edge or Google Chrome.";
+$("#go").addEventListener("click", () => { $("#start").remove(); loadVoices(); go(0, true); });
+
+const bar = $("#bar");
+let idle;
+function wake() { bar.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => { if (playing) bar.classList.add("idle"); }, 2600); }
+["mousemove", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, wake, { passive: true }));
+
+function fit() {
+  const k = Math.min(innerWidth / 1600, innerHeight / 900);
+  stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+}
+addEventListener("resize", fit);
+fit();
+go(0, false);
+wake();
+
+// for automated checks: window.__asm.state()
+window.__asm = { state: () => ({ slide: cur, kind: slides[cur].kind, playing, voices: voices.map((v) => v.name),
+                                 voice: useRecorded ? D.voiceName : voice?.name, recorded: useRecorded, narrate,
+                                 audioPlaying: !player.paused, videoSrc: !!video.src }), go, slides: () => slides.length };
+</script>
+</body>
+</html>

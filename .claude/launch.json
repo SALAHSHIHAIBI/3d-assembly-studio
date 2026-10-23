@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "projects",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8917", "--directory", "projects"],
+      "port": 8917
+    },
+    {
+      "name": "concepts-windows",
+      "runtimeExecutable": ".venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "http.server", "8918", "--directory", "concepts"],
+      "port": 8918
+    },
+    {
+      "name": "projects-windows",
+      "runtimeExecutable": ".venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "http.server", "8917", "--directory", "projects"],
+      "port": 8917
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./asm:*)",
+      "Bash(asm:*)",
+      "Bash(asm.cmd:*)",
+      "Bash(uv run:*)",
+      "Bash(uv sync:*)",
+      "Bash(.venv/bin/python:*)",
+      "Bash(python3 -m http.server:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git lfs:*)",
+      "Bash(ls:*)",
+      "Bash(cp:*)",
+      "Bash(mkdir:*)",
+      "Read(./**)",
+      "Edit(./projects/*/steps.yaml)",
+      "mcp__blender__get_addon_status",
+      "mcp__blender__get_scene_info",
+      "mcp__blender__look",
+      "mcp__blender__disable_telemetry"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(gh repo create:*)",
+      "Bash(curl:*)",
+      "mcp__blender__execute_blender_code"
+    ],
+    "deny": [
+      "Edit(./projects/*/input/**)",
+      "Write(./projects/*/input/**)",
+      "mcp__blender__generate_3d",
+      "mcp__blender__search_assets",
+      "mcp__blender__import_asset",
+      "mcp__blender__record_trajectory_feedback"
+    ]
+  }
+}

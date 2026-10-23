@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · 3D Assembly</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --ink: #1d2025; --muted: #5d6470; --line: #e2e5ea;
+    --accent: #ff6b00; --accent-ink: #ffffff; --chip: #eef0f3; --warn-bg: #fff4e5; --warn-ink: #8a4b00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15171b; --panel: #1d2026; --ink: #e9ebef; --muted: #9aa2ad; --line: #2c3038;
+            --chip: #272b33; --warn-bg: #3a2a14; --warn-ink: #ffc580; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #app { display: grid; grid-template-columns: 340px 1fr; height: 100%; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  header { padding: 16px 16px 8px; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .controls { display: flex; gap: 6px; padding: 8px 16px; align-items: center; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--ink);
+    border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .counter { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  #detail { padding: 8px 16px 12px; border-bottom: 1px solid var(--line); }
+  #detail h2 { font-size: 16px; margin: 0 0 6px; }
+  #detail p { margin: 0 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; }
+  .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+  ol#steps { list-style: none; margin: 0; padding: 8px; overflow: auto; flex: 1; }
+  ol#steps li { padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; gap: 10px; }
+  ol#steps li:hover { background: var(--chip); }
+  ol#steps li.active { background: var(--accent); color: var(--accent-ink); }
+  ol#steps li .n { font-weight: 700; min-width: 20px; }
+  .explode { padding: 10px 16px 16px; border-top: 1px solid var(--line); }
+  .explode label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  main { position: relative; min-width: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 8px; font-size: 13px; display: none; white-space: nowrap; }
+  #hint { position: absolute; right: 12px; bottom: 10px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 760px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 55vh 1fr; }
+    main { order: -1; }
+    aside { border-right: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <header><h1 id="title"></h1><div class="sub" id="subtitle"></div></header>
+    <div class="controls">
+      <button id="prev" aria-label="Previous step">◀</button>
+      <button id="play" class="primary">▶ Play</button>
+      <button id="next" aria-label="Next step">▶</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <div id="detail"></div>
+    <ol id="steps"></ol>
+    <div class="explode">
+      <label><span>Exploded view</span><span id="exv">0%</span></label>
+      <input type="range" id="explode" min="0" max="100" value="0">
+    </div>
+  </aside>
+  <main>
+    <div id="tip"></div>
+    <div id="hint">Drag to rotate · scroll to zoom · right-drag to pan · click a part for its name</div>
+  </main>
+</div>
+<script>/*__DATA__*/</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const D = window.ASM;
+const $ = (id) => document.getElementById(id);
+const toThree = ([x, y, z]) => new THREE.Vector3(x / 1000, z / 1000, -y / 1000);
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+
+const main = document.querySelector("main");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+main.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(dark ? 0x15171b : 0xf4f5f7);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(2, 4, 3);
+scene.add(sun);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.001, 1000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+const parts = Object.fromEntries(D.parts.map((p) => [p.id, p]));
+const objects = {};
+const offsets = {};   // part id -> THREE.Vector3 (exploded offset)
+const stepOf = {};    // part id -> step index (0-based)
+D.steps.forEach((s, i) => s.parts.forEach((pid) => {
+  stepOf[pid] = i;
+  offsets[pid] = toThree(s.moves[pid].offset_mm);
+}));
+
+const bin = Uint8Array.from(atob(D.glb), (c) => c.charCodeAt(0));
+new GLTFLoader().parse(bin.buffer, "", (gltf) => {
+  const root = gltf.scene;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const id = o.name in parts ? o.name : o.parent?.name;
+    o.material = o.material.clone();
+    o.material.metalness = 0.1;
+    o.material.roughness = 0.55;
+    o.userData.id = id;
+    o.userData.base = o.material.color.clone();
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 35),
+      new THREE.LineBasicMaterial({ color: dark ? 0x0b0c0e : 0x24272c, transparent: true, opacity: 0.55 }));
+    o.add(edges);
+    (objects[id] ||= []).push(o);
+    o.userData.rest = o.position.clone();
+  });
+  scene.add(root);
+  fit(root);
+  buildList();
+  go(0, false);
+  animate();
+}, (e) => { $("detail").textContent = "Could not load the model: " + e; });
+
+function fit(root) {
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3()).length();
+  const center = box.getCenter(new THREE.Vector3());
+  const az = THREE.MathUtils.degToRad(D.camera.azimuth ?? 35), el = THREE.MathUtils.degToRad(D.camera.elevation ?? 25);
+  const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+  camera.position.copy(center).addScaledVector(dir, size * 1.6);
+  camera.near = size / 200; camera.far = size * 50; camera.updateProjectionMatrix();
+  controls.target.copy(center);
+  controls.update();
+}
+
+function resize() {
+  const r = main.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / Math.max(r.height, 1);
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+
+let current = 0, explodeT = 0, anim = null, playing = null;
+
+function buildList() {
+  $("title").textContent = D.title;
+  $("subtitle").textContent = `${D.steps.length} steps · ${D.parts.length} parts`;
+  $("steps").innerHTML = "";
+  D.steps.forEach((s, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="n">${i + 1}</span><span></span>`;
+    li.lastChild.textContent = s.title;
+    li.onclick = () => { stop(); go(i); };
+    $("steps").append(li);
+  });
+}
+
+function partLabel(pid) { return parts[pid]?.name ?? pid; }
+
+function showDetail(i) {
+  const s = D.steps[i];
+  const d = $("detail");
+  d.innerHTML = "";
+  const h = document.createElement("h2"); h.textContent = `${i + 1}. ${s.title}`; d.append(h);
+  if (s.text) { const p = document.createElement("p"); p.textContent = s.text; d.append(p); }
+  const counts = {};
+  s.parts.forEach((pid) => { const n = parts[pid]?.proto || partLabel(pid); counts[n] = (counts[n] || 0) + 1; });
+  const chips = document.createElement("div"); chips.className = "chips";
+  Object.entries(counts).forEach(([n, c]) => { const e = document.createElement("span"); e.className = "chip"; e.textContent = (c > 1 ? c + "× " : "") + n; chips.append(e); });
+  d.append(chips);
+  if (s.tools?.length) { const t = document.createElement("div"); t.className = "sub"; t.textContent = "Tools: " + s.tools.join(", "); d.append(t); }
+  if (s.note) { const n = document.createElement("div"); n.className = "note"; n.textContent = s.note; d.append(n); }
+  [...$("steps").children].forEach((li, k) => li.classList.toggle("active", k === i));
+  $("steps").children[i]?.scrollIntoView({ block: "nearest" });
+  $("counter").textContent = `${i + 1} / ${D.steps.length}`;
+}
+
+function setPart(pid, t, visible, highlight) {
+  for (const o of objects[pid] || []) {
+    o.visible = visible;
+    const off = offsets[pid] || new THREE.Vector3();
+    o.position.copy(o.userData.rest).addScaledVector(off, t);
+    o.material.color.copy(o.userData.base);
+    if (highlight) o.material.color.lerp(new THREE.Color(0xff6b00), 0.55);
+  }
+}
+
+function layout(stepT) {
+  // stepT: 0..1 progress of the current step's parts moving into place.
+  for (const pid of Object.keys(objects)) {
+    const k = stepOf[pid];
+    if (k === undefined) { setPart(pid, 0, true, false); continue; }
+    if (explodeT > 0) { setPart(pid, explodeT, true, false); continue; }
+    if (k < current) setPart(pid, 0, true, false);
+    else if (k === current) setPart(pid, 1 - stepT, true, stepT < 1);
+    else setPart(pid, 0, false, false);
+  }
+}
+
+let viewKey = null;
+function aimFor(i) {
+  // Steps can ask for their own view (e.g. from below); orbit there smoothly when it changes.
+  const cam = D.steps[i].camera || D.camera;
+  const key = `${cam.azimuth}/${cam.elevation}`;
+  if (key === viewKey) return;
+  const first = viewKey === null;
+  viewKey = key;
+  const dist = camera.position.distanceTo(controls.target);
+  const az = THREE.MathUtils.degToRad(cam.azimuth ?? 35), el = THREE.MathUtils.degToRad(cam.elevation ?? 25);
+  const to = controls.target.clone().add(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist));
+  if (first) { camera.position.copy(to); return; }
+  camFrom = camera.position.clone(); camTo = to; camStart = performance.now();
+}
+let camFrom = null, camTo = null, camStart = 0;
+
+function go(i, animateIn = true) {
+  current = Math.max(0, Math.min(D.steps.length - 1, i));
+  aimFor(current);
+  if (animateIn && explodeT > 0) { explodeT = 0; $("explode").value = 0; $("exv").textContent = "0%"; }
+  showDetail(current);
+  anim = animateIn ? { start: performance.now(), dur: 900 } : null;
+  layout(animateIn ? 0 : 1);
+}
+
+const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (anim) {
+    const t = Math.min(1, (performance.now() - anim.start) / anim.dur);
+    layout(ease(t));
+    if (t >= 1) anim = null;
+  }
+  if (camTo) {
+    const t = Math.min(1, (performance.now() - camStart) / 700);
+    // Interpolate on the orbit sphere so the view swings round rather than cutting through the model.
+    const r = camFrom.distanceTo(controls.target);
+    const a = camFrom.clone().sub(controls.target).normalize(), b = camTo.clone().sub(controls.target).normalize();
+    camera.position.copy(controls.target).addScaledVector(a.lerp(b, ease(t)).normalize(), r);
+    if (t >= 1) camTo = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function stop() { if (playing) { clearInterval(playing); playing = null; $("play").textContent = "▶ Play"; } }
+$("prev").onclick = () => { stop(); go(current - 1); };
+$("next").onclick = () => { stop(); go(current + 1); };
+$("play").onclick = () => {
+  if (playing) return stop();
+  $("explode").value = 0; explodeT = 0; $("exv").textContent = "0%";
+  if (current >= D.steps.length - 1) go(0); else go(current + 1);
+  $("play").textContent = "❚❚ Pause";
+  playing = setInterval(() => { if (current >= D.steps.length - 1) return stop(); go(current + 1); }, 1800);
+};
+addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight") { stop(); go(current + 1); }
+  if (e.key === "ArrowLeft") { stop(); go(current - 1); }
+  if (e.key === " ") { e.preventDefault(); $("play").click(); }
+});
+$("explode").oninput = (e) => {
+  stop();
+  explodeT = e.target.value / 100;
+  $("exv").textContent = e.target.value + "%";
+  layout(1);
+};
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener("click", (e) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && h.object.visible);
+  const tip = $("tip");
+  if (!hit) { tip.style.display = "none"; return; }
+  const pid = hit.object.userData.id;
+  const k = stepOf[pid];
+  tip.textContent = `${partLabel(pid)}${k !== undefined ? " · step " + (k + 1) : ""}`;
+  tip.style.left = e.clientX - r.left + 12 + "px";
+  tip.style.top = e.clientY - r.top + 12 + "px";
+  tip.style.display = "block";
+});
+</script>
+</body>
+</html>

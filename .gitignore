@@ -1,0 +1,56 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+
+# Generated outputs: rebuilt from the STEP files with ./asm build <name>
+projects/*/build/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Unity generated folders
+unity/**/Library/
+unity/**/Temp/
+unity/**/Logs/
+unity/**/obj/
+unity/**/UserSettings/
+unity/**/Builds/
+unity/**/*.csproj
+unity/**/*.sln
+unity/**/*.slnx
+unity/**/.utmp/
+unity/**/.vsconfig
+# Copied in by `asm unity <name>`
+unity/AssemblyViewerVR/Assets/StreamingAssets/
+unity/AssemblyViewerVR/Assets/StreamingAssets.meta
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Narration voice models (downloaded by the installers; 100+ MB)
+voices/
+
+# Transfer bundles
+*.zip
+mac-session-transcript.jsonl
+
+# Projects stay on this PC only (not on GitHub). Make one with ./asm new <name> <file.step>
+projects/
+
+# Personal designs and notes: kept local
+samples/back_groomer_*.step
+samples/door_*.step
+samples/rotary_soil_sieve.step
+samples/make_back_groomer.py
+samples/make_door_back_station.py
+samples/make_door_bolt.py
+samples/make_soil_sieve.py
+samples/sieve_operation.py
+analysis/
+concepts/
+workshop/
+HANDOFF.md
